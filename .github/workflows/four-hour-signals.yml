@@ -1,0 +1,49 @@
+name: Four-hour FX signals
+
+on:
+  schedule:
+    # GitHub cron uses UTC. Nigeria is UTC+1, so these runs are 01:07, 05:07,
+    # 09:07, 13:07, 17:07, and 21:07 WAT, Monday through Friday. The final
+    # Friday scan is before the usual 22:00/23:00 WAT weekly close; Monday's
+    # first scan follows the Sunday 22:00/23:00 WAT reopen. New York DST shifts
+    # those market hours by one hour, while this 4-hour scan cadence stays fixed.
+    - cron: "7 0,4,8,12,16,20 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: four-hour-signal-ledger-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Scan completed 4-hour candles
+        run: python main.py
+        env:
+          TIMEFRAME: 4h
+          STRATEGY_MODE: ${{ vars.STRATEGY_MODE || 'hybrid' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DATA_LIMIT: 250
+      - name: Commit forward-test ledger
+        run: |
+          if git diff --quiet -- data/forward_test_ledger.csv; then
+            echo "Forward-test ledger unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/forward_test_ledger.csv
+          git commit -m "Record forward paper-test results"
+          git push

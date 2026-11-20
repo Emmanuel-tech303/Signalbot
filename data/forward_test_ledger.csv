@@ -1,0 +1,1 @@
+test_id,version,strategy,symbol,timeframe,signal_time,signal_bar_time,direction,side,entry_type,signal_price,planned_entry,stop_loss,target_price,expires_after_bars,fill_time,fill_price,risk_price,mark_time,mark_price,unrealized_r,unrealized_return_pct,exit_time,exit_price,exit_reason,status,bars_held,gross_r,net_r,net_return_pct,spread_estimate,created_at
