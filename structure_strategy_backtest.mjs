@@ -7,12 +7,41 @@ const assets = {
   XAUUSD: { file: 'data/XAUUSD_4h.csv', yahoo: 'GC=F', spread: 0.30 },
 };
 const yahooMode = process.argv.includes('--yahoo');
+const wideMode = process.argv.includes('--wide-universe');
+const assetUniverse = wideMode ? {
+  ...assets,
+  AUDUSD: { file: 'data/research_universe/AUDUSD_4h.csv', yahoo: 'AUDUSD=X', spread: 0.00015 },
+  NZDUSD: { file: 'data/research_universe/NZDUSD_4h.csv', yahoo: 'NZDUSD=X', spread: 0.00018 },
+  USDCAD: { file: 'data/research_universe/USDCAD_4h.csv', yahoo: 'CAD=X', spread: 0.00018 },
+  USDCHF: { file: 'data/research_universe/USDCHF_4h.csv', yahoo: 'CHF=X', spread: 0.00015 },
+  EURJPY: { file: 'data/research_universe/EURJPY_4h.csv', yahoo: 'EURJPY=X', spread: 0.020 },
+  EURGBP: { file: 'data/research_universe/EURGBP_4h.csv', yahoo: 'EURGBP=X', spread: 0.00015 },
+  GBPJPY: { file: 'data/research_universe/GBPJPY_4h.csv', yahoo: 'GBPJPY=X', spread: 0.030 },
+  AUDJPY: { file: 'data/research_universe/AUDJPY_4h.csv', yahoo: 'AUDJPY=X', spread: 0.020 },
+  EURAUD: { file: 'data/research_universe/EURAUD_4h.csv', yahoo: 'EURAUD=X', spread: 0.00025 },
+  XAGUSD: { file: 'data/research_universe/XAGUSD_4h.csv', yahoo: 'SI=F', spread: 0.050 },
+} : assets;
 const rules = { startEquity: 100000, target: 0.10, dailyLoss: 0.05, totalLoss: 0.10, risk: 0.005, maxLeverage: 5, stopBufferATR: 0.20, stopATRCap: 4, rewardRisk: 2, orderExpiryBars: 6, maxHoldBars: 30 };
 const periods = {
   development: [Date.UTC(2010, 0, 1), Date.UTC(2017, 11, 31, 23, 59)],
   validation: [Date.UTC(2018, 0, 1), Date.UTC(2021, 11, 31, 23, 59)],
   holdout: [Date.UTC(2022, 0, 1), Date.UTC(2026, 11, 31, 23, 59)],
 };
+function signalConfluenceScore(f) {
+  const side = f.sweep;
+  if (!side) return 0;
+  let score = 0;
+  if (f.trend === side) score += 20;
+  if (f.premiumDiscountSide === side) score += 15;
+  if (f.sr === side) score += 15;
+  if (f.fvg === side) score += 15;
+  if (f.ob === side) score += 15;
+  if (f.structureBreak === side && f.displacement) score += 15;
+  if (f.volume) score += 8;
+  if (f.volumeBuild) score += 8;
+  if (f.trendline === side) score += 10;
+  return Math.min(100, score);
+}
 const candidates = {
   SR_NISON: f => f.sr && f.candle === f.sr,
   SR_SWEEP: f => f.sr && f.sweep === f.sr,
@@ -37,6 +66,10 @@ const candidates = {
   HYBRID_CONF3_BOS: f => f.sweep && f.candle === f.sweep && (f.sr === f.sweep || f.ob === f.sweep || f.fvg === f.sweep) && f.structureBreak === f.sweep,
   HYBRID_CONF3_DISP_BOS: f => f.sweep && f.candle === f.sweep && (f.sr === f.sweep || f.ob === f.sweep || f.fvg === f.sweep) && f.structureBreak === f.sweep && f.displacement,
   HYBRID_CONF3_TREND: f => f.sweep && f.candle === f.sweep && (f.sr === f.sweep || f.ob === f.sweep || f.fvg === f.sweep) && f.trend === f.sweep,
+  SCORE_SWEEP_NISON_40: f => f.sweep && f.candle === f.sweep && signalConfluenceScore(f) >= 40,
+  SCORE_SWEEP_NISON_50: f => f.sweep && f.candle === f.sweep && signalConfluenceScore(f) >= 50,
+  SCORE_SWEEP_NISON_60: f => f.sweep && f.candle === f.sweep && signalConfluenceScore(f) >= 60,
+  SCORE_SWEEP_NISON_70: f => f.sweep && f.candle === f.sweep && signalConfluenceScore(f) >= 70,
 };
 
 function loadCsv(file) {
@@ -214,9 +247,9 @@ function buildSetups(bars) {
       } else if (['SR_NISON', 'OB_NISON', 'FVG_NISON', 'TRENDLINE_NISON'].includes(name)) side = f.candle;
       else side = f.sweep;
       let zone = null;
-      const canUseOb = name.startsWith('OB_') || name.startsWith('CONF_') || name.startsWith('SMC_') || name.startsWith('HYBRID_') || name === 'FULL_FILTERED';
-      const canUseFvg = name.startsWith('FVG_') || name.startsWith('CONF_') || name.startsWith('SMC_') || name.startsWith('HYBRID_') || name === 'FULL_FILTERED';
-      const preferOb = name.includes('_OB') || name.startsWith('CONF_') || name.startsWith('HYBRID_');
+      const canUseOb = name.startsWith('OB_') || name.startsWith('CONF_') || name.startsWith('SMC_') || name.startsWith('HYBRID_') || name.startsWith('SCORE_') || name === 'FULL_FILTERED';
+      const canUseFvg = name.startsWith('FVG_') || name.startsWith('CONF_') || name.startsWith('SMC_') || name.startsWith('HYBRID_') || name.startsWith('SCORE_') || name === 'FULL_FILTERED';
+      const preferOb = name.includes('_OB') || name.startsWith('CONF_') || name.startsWith('HYBRID_') || name.startsWith('SCORE_');
       if (preferOb && canUseOb && f.obZone?.side === side) zone = f.obZone;
       if (!zone && canUseFvg && f.fvgZone?.side === side) zone = f.fvgZone;
       if (!zone && canUseOb && f.obZone?.side === side) zone = f.obZone;
@@ -398,9 +431,13 @@ const strategyDefinitions = {
   HYBRID_CONF3_BOS: 'CONF_3 plus a same-direction structure break on the signal candle.',
   HYBRID_CONF3_DISP_BOS: 'CONF_3 plus a same-direction structure break with at least 1.5 ATR body on the signal candle.',
   HYBRID_CONF3_TREND: 'CONF_3 plus 20/100 EMA trend alignment.',
+  SCORE_SWEEP_NISON_40: 'Sweep plus same-direction Nison reversal, with a 40-point weighted confluence score.',
+  SCORE_SWEEP_NISON_50: 'Sweep plus same-direction Nison reversal, with a 50-point weighted confluence score.',
+  SCORE_SWEEP_NISON_60: 'Sweep plus same-direction Nison reversal, with a 60-point weighted confluence score.',
+  SCORE_SWEEP_NISON_70: 'Sweep plus same-direction Nison reversal, with a 70-point weighted confluence score.',
 };
 const report = { data: yahooMode ? 'Yahoo Finance hourly bars aggregated to UTC 4h' : 'Downloaded Dukascopy-source 4h bars distributed by Yllvar; see data/README.md', rules, strategyDefinitions, periods: yahooMode ? 'chronological 60/20/20 split within Yahoo intraday history' : periods, results: [] };
-for (const [symbol, meta] of Object.entries(assets)) {
+for (const [symbol, meta] of Object.entries(assetUniverse)) {
   const bars = yahooMode ? await loadYahooBars(meta.yahoo) : loadCsv(meta.file);
   const activePeriods = yahooMode ? (() => {
     const a = Math.floor(bars.length * 0.60), b = Math.floor(bars.length * 0.80);
@@ -423,4 +460,5 @@ for (const [symbol, meta] of Object.entries(assets)) {
     console.log(`${name.padEnd(18)} val ${v.netPct.toFixed(1)}% PF ${v.pf.toFixed(2)} n ${v.trades}; hold ${h.netPct.toFixed(1)}% PF ${h.pf.toFixed(2)} n ${h.trades}; challenge ${c.status}${c.passDate ? ' '+c.passDate.slice(0,10) : ''}; 2x ${r.holdout_2x_costs.netPct.toFixed(1)}%`);
   }
 }
-fs.writeFileSync(yahooMode ? 'yahoo_backtest_results.json' : 'structure_strategy_results.json', JSON.stringify(report, null, 2));
+const outputFile = yahooMode ? 'yahoo_backtest_results.json' : wideMode ? 'structure_strategy_results_wide.json' : 'structure_strategy_results.json';
+fs.writeFileSync(outputFile, JSON.stringify(report, null, 2));
