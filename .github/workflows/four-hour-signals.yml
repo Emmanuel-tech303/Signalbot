@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        id: checkout
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -34,6 +35,7 @@ jobs:
           DATA_LIMIT: 250
           REQUIRE_TELEGRAM: "true"
       - name: Commit forward-test ledger
+        if: always() && steps.checkout.outcome == 'success'
         run: |
           if git diff --quiet -- data/forward_test_ledger.csv; then
             echo "Forward-test ledger unchanged."

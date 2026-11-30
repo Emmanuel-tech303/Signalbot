@@ -15,7 +15,7 @@
     "All three order types are counted and modeled: market enters next bar open, limit requires a retrace, and stop requires a breakout. Entry expires after 15 candles.",
     "If stop and target are both touched in a candle, stop is assumed first. Spread and one-pip stop slippage are fixed estimates; commissions, swaps, changing spreads, rejected fills, and gaps in live quotes are not modeled.",
     "R is per trade with nominal 1% risk before the stop-distance floor; the 0.5% figure is linear arithmetic, not compounded portfolio return. Markets are tracked independently, so aggregate R is not an exposure-constrained portfolio result.",
-    "XAUUSD local history is spot-like and does not exactly match Yahoo GC=F futures. The MJS decision rules are transcribed from the vendored phase1–phase6 source; Python-vs-JavaScript numerical parity could not be run in this environment."
+    "XAUUSD local history is spot-like and does not exactly match Yahoo GC=F futures. The MJS decision rules are a manual port of the referenced Signal phase1–phase6 workflow; numerical parity with the original Python implementation has not been independently established."
   ],
   "assets": [
     {

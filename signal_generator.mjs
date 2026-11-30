@@ -236,6 +236,7 @@ async function main() {
   }
   const ledger = loadLedger();
   let successfulFeeds = 0, changed = false;
+  const symbolErrors = [];
   for (const symbol of SYMBOLS) {
     try {
       const bars = await fetchCandles(symbol);
@@ -258,11 +259,14 @@ async function main() {
       if (process.env.DRY_RUN !== 'true') { ledger.push(row); changed = true; }
       console.log(`${symbol.name}: ${process.env.DRY_RUN === 'true' ? 'dry-run signal' : 'sent signal'} ${signal.direction} ${signal.orderType}, score ${Math.round(signal.score)}, RR ${Number(signal.rr).toFixed(2)}.`);
     } catch (error) {
-      console.error(`${symbol.name}: ${error.message}`);
+      const detail = `${symbol.name}: ${error.message}`;
+      symbolErrors.push(detail);
+      console.error(detail);
     }
   }
   if (changed && process.env.DRY_RUN !== 'true') writeLedger(ledger);
   if (!successfulFeeds) throw new Error('Yahoo returned no usable market data; no signal cycle completed.');
+  if (symbolErrors.length) throw new Error(`Signal cycle had ${symbolErrors.length} symbol error(s): ${symbolErrors.join(' | ')}`);
 }
 
 main().catch(error => { console.error(error.stack || error); process.exitCode = 1; });
